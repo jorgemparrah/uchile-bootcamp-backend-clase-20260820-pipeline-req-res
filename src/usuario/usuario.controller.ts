@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, ConflictException, Query, Headers, UnauthorizedException, NotFoundException, Put, BadRequestException, InternalServerErrorException } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, ConflictException, Query, Headers, UnauthorizedException, NotFoundException, Put, BadRequestException, InternalServerErrorException, UsePipes, ValidationPipe, ParseIntPipe, DefaultValuePipe } from '@nestjs/common';
 import { UsuarioService } from './usuario.service';
 import { CreateUsuarioDto } from './dto/create-usuario.dto';
 import { UpdateUsuarioDto } from './dto/update-usuario.dto';
@@ -7,6 +7,9 @@ import { GetUsuarioDto } from './dto/get-usuario.dto';
 import { UpdatePassDto } from './dto/update-pass.dto';
 import { CorreoOcupadoError } from './error/correo-ocupado.error';
 import { UsuarioNoExisteError } from './error/usuario-no-existe.error';
+import { CorreoPipe } from './pipes/correo.pipe';
+import { UsuarioNoExistePipe } from './pipes/usuario-no-existe.pipe';
+import { CorreoOcupadoPipe } from './pipes/correo-ocupado.pipe';
 
 
 @Controller('usuario')
@@ -30,16 +33,21 @@ export class UsuarioController {
     type: CreateUsuarioDto,
   })
   @ApiResponse({
+    status: 400,
+    description: 'Errores en los datos del usuario que se desea crear',
+  })
+  @ApiResponse({
     status: 409,
     description: 'Conflicto: El usuario con el correo proporcionado ya existe',
   })
+  @UsePipes(new ValidationPipe({
+    transform: true,
+    whitelist: true,
+    // forbidNonWhitelisted: true
+  }))
   @Post()
-  create(@Body() createUsuarioDto: CreateUsuarioDto) {
-    try {
-      return this.usuarioService.create(createUsuarioDto);
-    } catch (error) {
-      throw new ConflictException(error.message);
-    }
+  create(@Body() createUsuarioDto: CreateUsuarioDto, @Body('correo', CorreoOcupadoPipe) correo: string) {
+    return this.usuarioService.create(createUsuarioDto);
   }
 
   @ApiTags('Solo Lectura')
@@ -54,40 +62,25 @@ export class UsuarioController {
     required: false,
     example: 'Jorge'
   })
+
+  @ApiQuery({
+    name: 'edad',
+    description: 'Edad del usuario que se desea buscar',
+    required: false,
+    example: 30
+  })
   @ApiOkResponse({
     description: 'Lista de usuarios obtenida exitosamente',
     type: [GetUsuarioDto],
   })
   @Get()
-  findAll(@Query('nombre') nombre?: string) {
-
-
-    /**
-     * EJEMPLO INSTANCIA INICIO
-     * COMPRUEBA SI UN OBJETO ES INSTANCIA DE UNA CLASE ESPECÍFICA O DE UNA CLASE PADRE
-     * */
-    const dto = new UsuarioNoExisteError('');
-    if (dto instanceof CorreoOcupadoError) {
-      console.log('ES INSTANCIA DE CorreoOcupadoError');
-    } else {
-      console.log('NO ES INSTANCIA DE CorreoOcupadoError');
-    }
-
-    if (dto instanceof UsuarioNoExisteError) {
-      console.log('ES INSTANCIA DE UsuarioNoExisteError');
-    } else {
-      console.log('NO ES INSTANCIA DE UsuarioNoExisteError');
-    }
-
-    if (dto instanceof Error) {
-      console.log('ES INSTANCIA DE Error');
-    } else {
-      console.log('NO ES INSTANCIA DE Error');
-    }
-    /* EJEMPLO INSTANCIA FIN  */
-
-
-    return this.usuarioService.findAll(nombre);
+  // Mensaje de error del ParseIntPipe
+  findAll(@Query('nombre') nombre?: string, @Query('edad', new DefaultValuePipe(24),  new ParseIntPipe({
+    exceptionFactory: (errors) => new BadRequestException('La edad debe ser un número entero válido')
+  })) edad?: number) {
+    console.log("findAll nombre", nombre);
+    console.log("findAll edad", edad);
+    return this.usuarioService.findAll(nombre, edad);
   }
 
   @ApiTags('Solo Lectura')
@@ -107,13 +100,12 @@ export class UsuarioController {
     type: GetUsuarioDto,
   })
   @Get(':correo')
-  findOne(@Param('correo') correo: string) {
-    try {
-      return this.usuarioService.findOne(correo);
-    } catch (error) {
-      console.log(error.message);
-      throw error;
+  findOne(@Param('correo', CorreoPipe) correo: string) : GetUsuarioDto {
+    const usuario = this.usuarioService.findOne(correo);
+    if (!usuario) {
+      throw new NotFoundException(`El usuario con correo ${correo} no existe`);
     }
+    return usuario;
   }
 
   @ApiTags('Operaciones de Escritura')
@@ -143,7 +135,7 @@ export class UsuarioController {
     type: GetUsuarioDto,
   })
   @Patch(':correo')
-  updatePass(@Param('correo') correo: string, @Body() updatePassDto: UpdatePassDto) {
+  updatePass(@Param('correo', CorreoPipe, UsuarioNoExistePipe) correo: string, @Body() updatePassDto: UpdatePassDto) : GetUsuarioDto {
     try {
       return this.usuarioService.updatePass(correo, updatePassDto);
     } catch (error) {
@@ -185,8 +177,9 @@ export class UsuarioController {
     status: 409,
     description: 'Conflicto: El usuario con el correo proporcionado ya existe',
   })
+  @UsePipes(ValidationPipe)
   @Put(':correo')
-  update(@Param('correo') correo: string, @Body() updateUsuarioDto: UpdateUsuarioDto) {
+  update(@Param('correo', CorreoPipe, UsuarioNoExistePipe) correo: string, @Body() updateUsuarioDto: UpdateUsuarioDto) : GetUsuarioDto {
     try {
       return this.usuarioService.update(correo, updateUsuarioDto);
     } catch (error) {
@@ -231,7 +224,7 @@ export class UsuarioController {
     description: 'Not Found: El usuario con el correo proporcionado no existe',
   })
   @Delete(':correo')
-  remove(@Param('correo') correo: string, @Headers('DeletePass') pass: string) {
+  remove(@Param('correo', CorreoPipe, UsuarioNoExistePipe) correo: string, @Headers('DeletePass') pass: string) : GetUsuarioDto {
     if (pass !== '1234') {
       throw new UnauthorizedException('La contraseña proporcionada no es válida para eliminar el usuario.');
     }

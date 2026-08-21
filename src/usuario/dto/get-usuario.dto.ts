@@ -20,4 +20,22 @@ export class GetUsuarioDto {
   })
   nombre: string;
 
+  @ApiProperty({
+    title: 'Edad del usuario',
+    description: 'Edad del usuario',
+    required: true,
+    example: 30,
+    minimum: 0,
+    maximum: 120,
+  })
+  edad: number;
+
+  @ApiProperty({
+    title: 'Activo del usuario',
+    description: 'Indica si el usuario está activo',
+    required: true,
+    example: true,
+  })
+  activo: boolean;
+
 }
