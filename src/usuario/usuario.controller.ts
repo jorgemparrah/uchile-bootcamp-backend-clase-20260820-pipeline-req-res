@@ -1,15 +1,15 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, ConflictException, Query, Headers, UnauthorizedException, NotFoundException, Put, BadRequestException, InternalServerErrorException, UsePipes, ValidationPipe, ParseIntPipe, DefaultValuePipe } from '@nestjs/common';
-import { UsuarioService } from './usuario.service';
+import { BadRequestException, Body, ConflictException, Controller, DefaultValuePipe, Delete, Get, Headers, NotFoundException, Param, ParseIntPipe, Patch, Post, Put, Query, Req, Request, UnauthorizedException, UsePipes, ValidationPipe } from '@nestjs/common';
+import { ApiBody, ApiHeader, ApiOkResponse, ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { CreateUsuarioDto } from './dto/create-usuario.dto';
-import { UpdateUsuarioDto } from './dto/update-usuario.dto';
-import { ApiBody, ApiHeader, ApiNotFoundResponse, ApiOkResponse, ApiOperation, ApiParam, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { GetUsuarioDto } from './dto/get-usuario.dto';
 import { UpdatePassDto } from './dto/update-pass.dto';
+import { UpdateUsuarioDto } from './dto/update-usuario.dto';
 import { CorreoOcupadoError } from './error/correo-ocupado.error';
 import { UsuarioNoExisteError } from './error/usuario-no-existe.error';
+import { CorreoOcupadoPipe } from './pipes/correo-ocupado.pipe';
 import { CorreoPipe } from './pipes/correo.pipe';
 import { UsuarioNoExistePipe } from './pipes/usuario-no-existe.pipe';
-import { CorreoOcupadoPipe } from './pipes/correo-ocupado.pipe';
+import { UsuarioService } from './usuario.service';
 
 
 @Controller('usuario')
@@ -46,7 +46,15 @@ export class UsuarioController {
     // forbidNonWhitelisted: true
   }))
   @Post()
-  create(@Body() createUsuarioDto: CreateUsuarioDto, @Body('correo', CorreoOcupadoPipe) correo: string) {
+  create(
+    @Body() createUsuarioDto: CreateUsuarioDto,
+    @Body('correo', CorreoOcupadoPipe) correo: string,
+    @Request() req,
+  ) {
+    console.log(req.body);
+    console.log(req.headers);
+    console.log(req.method);
+    console.log(req.originalUrl);
     return this.usuarioService.create(createUsuarioDto);
   }
 
@@ -75,9 +83,13 @@ export class UsuarioController {
   })
   @Get()
   // Mensaje de error del ParseIntPipe
-  findAll(@Query('nombre') nombre?: string, @Query('edad', new DefaultValuePipe(24),  new ParseIntPipe({
+  findAll(@Req() req, @Query('nombre') nombre?: string, @Query('edad', new DefaultValuePipe(24),  new ParseIntPipe({
     exceptionFactory: (errors) => new BadRequestException('La edad debe ser un número entero válido')
   })) edad?: number) {
+    console.log(req.body);
+    console.log(req.headers);
+    console.log(req.method);
+    console.log(req.originalUrl);
     console.log("findAll nombre", nombre);
     console.log("findAll edad", edad);
     return this.usuarioService.findAll(nombre, edad);
@@ -100,7 +112,11 @@ export class UsuarioController {
     type: GetUsuarioDto,
   })
   @Get(':correo')
-  findOne(@Param('correo', CorreoPipe) correo: string) : GetUsuarioDto {
+  findOne(@Param('correo', CorreoPipe) correo: string, @Req() req) : GetUsuarioDto {
+    console.log(req.body);
+    console.log(req.headers);
+    console.log(req.method);
+    console.log(req.originalUrl);
     const usuario = this.usuarioService.findOne(correo);
     if (!usuario) {
       throw new NotFoundException(`El usuario con correo ${correo} no existe`);
